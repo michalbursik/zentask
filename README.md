@@ -81,3 +81,32 @@ Make sure every box ticks — on a clean machine, not just yours:
 Feel free to update the README with any notes, feedback or comments.
 
 **That's it! Good luck!**
+
+## Try the demo
+
+After [starting the app](#local-development), enter `martin@srpon.test` on the login page.
+Solve the riddle or select **Reveal answer**, then type the answer as the password.
+The demo account has four sample tasks and the same permissions as any other account.
+Docker creates it once. Restarting preserves the account and its tasks.
+
+Register with a different email to see an empty list. Select your name in the header to log out.
+For this local exercise, registration accepts passwords from four characters up to 72 UTF-8 bytes,
+skips email verification and signs you in immediately. Use only synthetic data and throwaway passwords.
+The public demo credentials and relaxed password policy are for local review only.
+
+## Authentication API
+
+The [OpenAPI schema](./openapi.yaml) covers session lookup, registration, login, logout
+and the read-only task list. Requests go through the Vite `/api` proxy.
+Laravel stores sessions in MySQL with a 120-minute idle timeout. Start with `GET /api/session`
+to obtain the session and CSRF cookies. Send the URL-decoded `XSRF-TOKEN` cookie in the
+`X-XSRF-TOKEN` header on POST requests.
+
+## Local development
+
+Requirements: Docker with Compose and Node.js 24.
+
+1. From the repository root, run `docker compose up`. It starts the Laravel backend and MySQL, installs PHP dependencies and runs migrations. Once ready, [the backend health endpoint](http://localhost:8001/up) returns HTTP 200.
+2. In another terminal, run `npm install` and `npm start`. Open <http://localhost:5173>. If another project uses that port, run `npm start -- --port 5174 --strictPort`. Vite proxies local `/api` requests to Laravel.
+
+With Docker Compose running and npm dependencies installed, run `make local-check` from the repository root for ESLint, Prettier, TypeScript, Jest, Pint and Pest. It does not apply formatting fixes. To check only one side, use `make check-frontend` or `make check-backend`. Stop the containers with `docker compose down`; the database volume is retained.

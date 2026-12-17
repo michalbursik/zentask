@@ -1,0 +1,82 @@
+/* Match the prototype's native font rendering on macOS. */
+html {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+  text-rendering: auto;
+}
+.logo {
+  background: url('./assets/wordmark.svg') left center / contain no-repeat;
+  aspect-ratio: 267 / 67;
+  height: 28px;
+  flex-shrink: 0;
+}
+.auth .logo {
+  height: 32px;
+  margin: 0 auto 24px;
+}
+main > .error,
+main > p[role='status'] {
+  text-align: center;
+  margin: 24px;
+}
+.auth form > .error {
+  margin-bottom: 12px;
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.icon-show {
+  mask-image: url('./assets/icons/icon-show.svg');
+}
+.icon-hide {
+  mask-image: url('./assets/icons/icon-hide.svg');
+  opacity: 0.5;
+}
+.icon-forward {
+  mask-image: url('./assets/icons/icon-forward.svg');
+}
+.icon-check {
+  mask-image: url('./assets/icons/icon-check.svg');
+}
+.task-header details {
+  position: relative;
+  min-width: 0;
+}
+.task-header summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-weight: var(--chakra-font-weights-text-alternative);
+  list-style: none;
+}
+.task-header summary:focus-visible {
+  outline: 2px solid var(--chakra-colors-border-brand);
+  outline-offset: 3px;
+}
+.task-header summary::-webkit-details-marker {
+  display: none;
+}
+.task-header .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--chakra-colors-text-white);
+  background: linear-gradient(135deg, #c99a6b, #7a5233);
+}
+.task-empty::before {
+  content: '';
+  display: block;
+  width: 150px;
+  height: 130px;
+  margin: 0 auto 8px;
+  background: url('./assets/empty.svg') center / contain no-repeat;
+}

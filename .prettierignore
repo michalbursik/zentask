@@ -47,3 +47,7 @@ Thumbs.db
 .eslintcache
 /.eslintcache
 prototype
+
+/backend/
+/.agents/skills/
+/.playwright-mcp/

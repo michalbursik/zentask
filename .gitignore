@@ -51,3 +51,6 @@ Thumbs.db
 *.generated.ts
 *.generated.tsx
 dev--*generated*
+
+# Playwright MCP browser artifacts
+/.playwright-mcp/

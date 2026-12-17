@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: Zentask API
+  version: 1.0.0
+  description: |
+    Call GET /session first. Keep both cookies and send the URL-decoded value
+    of the current XSRF-TOKEN cookie as X-XSRF-TOKEN on POST requests.
+    The session cookie is HTTP-only and expires after 120 minutes of inactivity.
+    Send Accept application/json for API calls.
+servers:
+  - url: /api
+paths:
+  /session:
+    get:
+      summary: Start a session or restore the signed-in user
+      responses:
+        '200':
+          description: The user is null for guests. Sets session and CSRF cookies.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    oneOf:
+                      - $ref: '#/components/schemas/User'
+                      - type: 'null'
+              examples:
+                guest:
+                  value: {user: null}
+                signedIn:
+                  value:
+                    user: {id: 1, first_name: Martin, last_name: Srpoň, email: martin@srpon.test}
+        '500': {$ref: '#/components/responses/Failure'}
+  /register:
+    post:
+      summary: Create an account and sign in
+      description: Five attempts per minute per IP address.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [first_name, last_name, email, password]
+              properties:
+                first_name: {type: string, minLength: 1, maxLength: 100}
+                last_name: {type: string, minLength: 1, maxLength: 100}
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  description: Unique ASCII email stored in lowercase.
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 4
+                  description: At most 72 UTF-8 bytes. No null characters.
+      responses:
+        '201': {$ref: '#/components/responses/SignedIn'}
+        '409': {$ref: '#/components/responses/AlreadySignedIn'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '422': {$ref: '#/components/responses/Invalid'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '500': {$ref: '#/components/responses/Failure'}
+  /login:
+    post:
+      summary: Sign in with email and password
+      description: Five failed attempts per minute per email and IP pair. Success resets the count.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password, writeOnly: true}
+      responses:
+        '200': {$ref: '#/components/responses/SignedIn'}
+        '409': {$ref: '#/components/responses/AlreadySignedIn'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '422': {$ref: '#/components/responses/Invalid'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '500': {$ref: '#/components/responses/Failure'}
+  /logout:
+    post:
+      summary: End the current session
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Session invalidated
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '500': {$ref: '#/components/responses/Failure'}
+  /todos:
+    get:
+      summary: List the current user's tasks
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: All tasks in creation order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [todos]
+                properties:
+                  todos:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, title, description, done]
+                      properties:
+                        key: {type: string, example: ZEN00001}
+                        title: {type: string}
+                        description: {type: [string, 'null']}
+                        done: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: zentask-session
+  parameters:
+    Csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: URL-decoded XSRF-TOKEN cookie value.
+      schema: {type: string}
+  schemas:
+    User:
+      type: object
+      required: [id, first_name, last_name, email]
+      properties:
+        id: {type: integer}
+        first_name: {type: string}
+        last_name: {type: string}
+        email: {type: string, format: email}
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+  responses:
+    SignedIn:
+      description: Authenticated user and refreshed session cookies
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [user]
+            properties:
+              user: {$ref: '#/components/schemas/User'}
+    Invalid:
+      description: Invalid email or password, or a validation error with field messages
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    AlreadySignedIn:
+      description: The session already has a user
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Throttled:
+      description: Too many attempts
+      headers:
+        Retry-After:
+          description: Seconds until another attempt is allowed
+          schema: {type: integer}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: Sign-in required
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    CsrfError:
+      description: Invalid or expired CSRF token
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Failure:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
