@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: Zentask API
-  version: 1.0.0
+  version: 3.0.0
   description: |
     Call GET /session first. Keep both cookies and send the URL-decoded value
-    of the current XSRF-TOKEN cookie as X-XSRF-TOKEN on POST requests.
+    of the current XSRF-TOKEN cookie as X-XSRF-TOKEN on POST, PATCH and DELETE requests.
     The session cookie is HTTP-only and expires after 120 minutes of inactivity.
     Send Accept application/json for API calls.
+    Send request body fields as application/json. Query parameters do not supply these fields.
 servers:
   - url: /api
 paths:
@@ -103,7 +104,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '419': {$ref: '#/components/responses/CsrfError'}
         '500': {$ref: '#/components/responses/Failure'}
-  /todos:
+  /tasks:
     get:
       summary: List the current user's tasks
       security:
@@ -115,19 +116,92 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [todos]
+                required: [data]
                 properties:
-                  todos:
+                  data:
                     type: array
-                    items:
-                      type: object
-                      required: [key, title, description, done]
-                      properties:
-                        key: {type: string, example: ZEN00001}
-                        title: {type: string}
-                        description: {type: [string, 'null']}
-                        done: {type: boolean}
+                    items: {$ref: '#/components/schemas/Task'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '500': {$ref: '#/components/responses/Failure'}
+    post:
+      summary: Create an open task and allocate its permanent per-account key
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskContentRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/Task'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '422': {$ref: '#/components/responses/Invalid'}
+        '500': {$ref: '#/components/responses/Failure'}
+  /tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      summary: Read a task
+      security:
+        - sessionCookie: []
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/Failure'}
+    patch:
+      summary: Edit task content
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskContentRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '422': {$ref: '#/components/responses/Invalid'}
+        '500': {$ref: '#/components/responses/Failure'}
+    delete:
+      summary: Delete a task permanently
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': {description: Task deleted}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '500': {$ref: '#/components/responses/Failure'}
+  /tasks/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    patch:
+      summary: Complete or reopen a task
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskStatusRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Task'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '419': {$ref: '#/components/responses/CsrfError'}
+        '422': {$ref: '#/components/responses/Invalid'}
         '500': {$ref: '#/components/responses/Failure'}
 components:
   securitySchemes:
@@ -136,6 +210,11 @@ components:
       in: cookie
       name: zentask-session
   parameters:
+    TaskId:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
     Csrf:
       name: X-XSRF-TOKEN
       in: header
@@ -143,6 +222,34 @@ components:
       description: URL-decoded XSRF-TOKEN cookie value.
       schema: {type: string}
   schemas:
+    TaskContentRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Required after trimming.
+        description:
+          type: [string, 'null']
+          description: Trimmed, at most 65535 UTF-8 bytes. Empty text becomes null. Omit on edit to preserve the value.
+    TaskStatusRequest:
+      type: object
+      required: [done]
+      properties:
+        done: {type: boolean}
+    Task:
+      type: object
+      required: [id, key, title, description, done]
+      properties:
+        id: {type: integer, minimum: 1}
+        key: {type: string, example: ZEN00001}
+        title: {type: string, minLength: 1, maxLength: 255}
+        description:
+          type: [string, 'null']
+          description: Up to 65535 UTF-8 bytes, or null when the task has no description.
+        done: {type: boolean}
     User:
       type: object
       required: [id, first_name, last_name, email]
@@ -162,6 +269,21 @@ components:
             type: array
             items: {type: string}
   responses:
+    Task:
+      description: Persisted task owned by the signed-in user
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: {$ref: '#/components/schemas/Task'}
+    NotFound:
+      description: Task not found in the current account
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {message: 'Task not found.'}
     SignedIn:
       description: Authenticated user and refreshed session cookies
       content:

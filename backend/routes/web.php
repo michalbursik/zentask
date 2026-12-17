@@ -1,7 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TaskStatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->group(function () {
@@ -11,10 +12,13 @@ Route::prefix('api')->group(function () {
 
     Route::middleware('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
-        Route::get('todos', function (Request $request) {
-            return response()->json([
-                'todos' => $request->user()->todos()->orderBy('id')->get(['key', 'title', 'description', 'done']),
-            ])->header('Cache-Control', 'no-store');
+        Route::prefix('tasks')->middleware('cache.headers:no_store')->group(function () {
+            Route::get('/', [TaskController::class, 'index']);
+            Route::post('/', [TaskController::class, 'store']);
+            Route::get('{task}', [TaskController::class, 'show'])->whereNumber('task');
+            Route::patch('{task}', [TaskController::class, 'update'])->whereNumber('task');
+            Route::patch('{task}/status', TaskStatusController::class)->whereNumber('task');
+            Route::delete('{task}', [TaskController::class, 'destroy'])->whereNumber('task');
         });
     });
 });

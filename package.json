@@ -1,7 +1,7 @@
 {
   "version": "0.2.0",
   "name": "zentask",
-  "description": "Full-stack entry task: Zentask todo app.",
+  "description": "Full-stack entry task: Zentask task app.",
   "repository": {
     "type": "git",
     "url": "https://github.com/Omnetic/frontend-assignment"
@@ -25,7 +25,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-helmet-async": "^2.0.5",
-    "react-i18next": "^16.2.3"
+    "react-i18next": "^16.2.3",
+    "react-router-dom": "^6.30.6"
   },
   "overrides": {
     "typescript": "^5.9.3",

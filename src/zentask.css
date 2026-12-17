@@ -14,14 +14,6 @@ html {
   height: 32px;
   margin: 0 auto 24px;
 }
-main > .error,
-main > p[role='status'] {
-  text-align: center;
-  margin: 24px;
-}
-.auth form > .error {
-  margin-bottom: 12px;
-}
 .icon {
   width: 16px;
   height: 16px;
@@ -79,4 +71,19 @@ main > p[role='status'] {
   height: 130px;
   margin: 0 auto 8px;
   background: url('./assets/empty.svg') center / contain no-repeat;
+}
+.icon-backwards {
+  mask-image: url('./assets/icons/icon-backwards.svg');
+}
+.icon-add {
+  mask-image: url('./assets/icons/icon-add.svg');
+}
+.icon-more {
+  mask-image: url('./assets/icons/icon-more.svg');
+}
+.icon-edit {
+  mask-image: url('./assets/icons/icon-edit.svg');
+}
+.icon-delete {
+  mask-image: url('./assets/icons/icon-delete.svg');
 }

@@ -1,0 +1,48 @@
+name: Zentask checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Start the setup timer
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Start Zentask from a clean checkout
+        timeout-minutes: 5
+        env:
+          npm_config_cache: ${{ runner.temp }}/zentask-npm
+        run: |
+          docker image ls
+          docker compose up -d &
+          compose_pid=$!
+          npm install
+          wait "$compose_pid"
+          curl --retry 90 --retry-delay 2 --retry-all-errors -fsS http://localhost:8001/up -o /dev/null
+          npm start -- --strictPort &
+          curl --retry 15 --retry-delay 1 --retry-all-errors -fsS http://localhost:5173/ -o /dev/null
+          curl -fsS http://localhost:5173/api/session | jq -e 'has("user") and .user == null'
+          elapsed=$(( $(date +%s) - STARTED ))
+          echo "Checkout to working frontend and API in ${elapsed}s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$elapsed" -lt 300
+
+      - run: make local-check
+      - run: npm run build
+
+      - name: Show startup diagnostics
+        if: failure()
+        run: docker compose logs --tail=80 backend

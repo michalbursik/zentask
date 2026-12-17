@@ -1,8 +1,14 @@
 <?php
 
-use Illuminate\Support\Env;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
-it('overrides the Compose database in Laravel’s environment', function () {
-    expect(Env::get('DB_CONNECTION'))->toBe('sqlite')
-        ->and(Env::get('DB_DATABASE'))->toBe(':memory:');
+uses(TestCase::class);
+
+it('connects to the dedicated MySQL test database as the test user', function () {
+    $connection = DB::selectOne('SELECT DATABASE() AS db, CURRENT_USER() AS account');
+
+    expect(DB::connection()->getDriverName())->toBe('mysql')
+        ->and($connection->db)->toBe('zentask_test')
+        ->and($connection->account)->toBe('zentask_test@%');
 });

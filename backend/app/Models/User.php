@@ -17,9 +17,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public function todos(): HasMany
+    public function tasks(): HasMany
     {
-        return $this->hasMany(Todo::class);
+        return $this->hasMany(Task::class);
     }
 
     /**

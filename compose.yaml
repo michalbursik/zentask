@@ -10,7 +10,6 @@ services:
     volumes:
       - ./backend:/app
       - composer-cache:/tmp/composer-cache
-      - php-vendor:/app/vendor
       - ./docker/start-backend.sh:/usr/local/bin/start-backend:ro
     environment:
       COMPOSER_ALLOW_SUPERUSER: '1'
@@ -28,6 +27,7 @@ services:
 
   db:
     image: mysql:8.4
+    command: ['--init-file=/etc/mysql/zentask-test.sql']
     environment:
       MYSQL_DATABASE: zentask
       MYSQL_USER: zentask
@@ -35,6 +35,7 @@ services:
       MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
     volumes:
       - mysql-data:/var/lib/mysql
+      - ./docker/mysql-test.sql:/etc/mysql/zentask-test.sql:ro
     healthcheck:
       test:
         [
@@ -47,5 +48,4 @@ services:
 
 volumes:
   composer-cache:
-  php-vendor:
   mysql-data:

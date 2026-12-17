@@ -40,13 +40,15 @@ Use `make local-check` from the repository root to verify frontend and backend t
 
 ## Working conventions
 
+- Before modifying any part of the application, including refactoring, check its test coverage. If coverage is missing, first add focused tests for the existing behavior and run them against the unchanged code. For a bug fix, reproduce the bug with a failing regression test. Then implement the change and rerun the affected tests and project checks to verify the result.
 - Use English identifiers and commit messages. Use kebab-case branches such as `feature/task-editing` or `fix/task-validation`.
 - Use the prototype as the visual reference and README as the source for behavior and scope.
 - Assume one person uses the computer. Concurrent use of different accounts in a shared browser is out of scope for implementation and review. Keep server-side ownership checks and verify isolation between accounts after logout and sign-in.
 - For UI changes, check the supplied assets in `src/assets/`, the inline artwork in `prototype/index.html`, and the design tokens in `src/theme/tokens.ts` before creating anything. Reuse matching icons and artwork; extract supplied inline SVGs when needed instead of redrawing them.
 - Use Chakra UI v3 as the default component and styling system, as specified by the design handoff in `prototype/index.html`. Wire `src/theme/tokens.ts` into the Chakra theme. Use Chakra primitives for buttons, inputs, cards, and checkboxes rather than recreating them with HTML and custom CSS.
 - Prefer shared UI components and their existing variants for controls, forms, and feedback. Add custom CSS only for visual gaps; reuse design tokens and scope screen-specific styles to the relevant component or page.
-- For backend behavior changes, add focused Pest tests with deterministic synthetic data. Use MySQL when testing actual database concurrency.
+- Put HTTP input rules, normalization and validation messages in Laravel Form Requests under `backend/app/Http/Requests`. Controllers consume validated data. Resolve task ownership before validation so missing and foreign tasks both return 404.
+- For backend behavior changes, add focused Pest tests with deterministic synthetic data. Run them with the project PHPUnit configuration against the separate MySQL database `zentask_test`. Use `RefreshDatabase` for feature tests and `DatabaseMigrations` for integration tests that need schema changes or independent connections.
 - Keep secrets, actual data and machine-local tools out of Git. If local skill guidance conflicts with the assignment or these instructions, surface the conflict before changing scope.
 
 ## Definition of done

@@ -7,8 +7,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import {Feedback} from '../components/Controls';
-import {ApiError, authenticate, errorMessage, getSession, request, User} from './api';
+import {Feedback, Loading} from '../components/Controls';
+import {ApiError, errorMessage} from '../api/http';
+import {authenticate, getSession, logout, User} from './api';
 
 type Credentials = {email: string; password: string};
 type Registration = Credentials & {first_name: string; last_name: string};
@@ -17,7 +18,7 @@ type AuthAction = 'login' | 'register';
 type Auth = {
   user: User | null;
   notice: string;
-  dismiss: () => void;
+  showNotice: (message: string) => void;
   pending: AuthAction | null;
   signIn: (credentials: Credentials) => Promise<void>;
   register: (data: Registration) => Promise<void>;
@@ -88,17 +89,17 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
   async function signOut() {
     try {
-      await request<void>('logout', {});
+      await logout();
     } catch (error) {
-      if (error instanceof ApiError) {
-        if (error.status !== 401) throw error;
-      } else {
-        // The server may have ended the session before the response was lost.
+      if (!(error instanceof ApiError) || error.status === 419) {
+        // A lost response or stale CSRF token can mean the session already ended.
         const session = await getSession();
         if (session.user !== null) throw error;
+      } else if (error.status !== 401) {
+        throw error;
       }
     }
-    changeUser(null);
+    changeUser(null, 'You have been logged out.');
   }
 
   async function submit(action: AuthAction, data: Credentials | Registration) {
@@ -123,15 +124,14 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }
 
   const feedback = failure && <Feedback message={failure} retry={() => refresh()} />;
-  if (failure && user !== null) return feedback;
-  if (user === undefined) return <p role="status">Loading…</p>;
+  if (user === undefined) return feedback || <Loading />;
 
   return (
     <AuthContext.Provider
       value={{
         user,
         notice,
-        dismiss: () => setNotice(''),
+        showNotice: setNotice,
         pending,
         signIn: (credentials) => submit('login', credentials),
         register: (data) => submit('register', data),
@@ -140,7 +140,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       }}
     >
       {feedback}
-      {children}
+      <div hidden={!!user && !!failure}>{children}</div>
     </AuthContext.Provider>
   );
 }

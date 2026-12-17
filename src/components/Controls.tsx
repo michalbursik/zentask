@@ -1,20 +1,38 @@
 import {
+  Alert,
   Button,
   Card as ChakraCard,
+  Center,
   Field as ChakraField,
   IconButton,
   Input,
   InputGroup,
   InputProps,
-  Text,
+  Spinner,
+  Textarea,
+  TextareaProps,
+  VisuallyHidden,
 } from '@chakra-ui/react';
 import {ReactNode, useState} from 'react';
+
+export function Loading() {
+  return (
+    <Center role="status" py="12">
+      <Spinner size="xl" borderWidth="3px" color="fill.brand" aria-hidden="true" />
+      <VisuallyHidden>Loading…</VisuallyHidden>
+    </Center>
+  );
+}
 
 export function Logo() {
   return <div className="logo" role="img" aria-label="Zentask" />;
 }
 
-export function Icon({name}: {name: 'show' | 'hide' | 'forward' | 'check'}) {
+export function Icon({
+  name,
+}: {
+  name: 'show' | 'hide' | 'forward' | 'check' | 'backwards' | 'add' | 'more' | 'edit' | 'delete';
+}) {
   return <span className={`icon icon-${name}`} aria-hidden="true" />;
 }
 
@@ -36,16 +54,49 @@ export function Card({children}: {children: ReactNode}) {
   );
 }
 
-export function Feedback({message, retry}: {message: string; retry?: () => void}) {
+type FeedbackProps = {
+  message: string;
+  status?: 'error' | 'info';
+  retry?: () => void;
+  onDismiss?: () => void;
+};
+
+export function Feedback({message, status = 'error', retry, onDismiss}: FeedbackProps) {
+  const error = status === 'error';
   return (
-    <Text as="div" role="alert" color="text.danger" fontSize="12px" className="error">
-      {message}
+    <Alert.Root
+      status={status}
+      role={error ? 'alert' : 'status'}
+      alignItems="center"
+      gap="3"
+      borderRadius="12px"
+      bg={error ? 'border.danger/8' : 'fill.brand/10'}
+      color="text.primary"
+      fontSize="text.small"
+      mb="4"
+    >
+      <Alert.Indicator color={error ? 'text.danger' : 'fill.brand'} aria-hidden="true" />
+      <Alert.Description flex="1" minW="0" overflowWrap="anywhere">
+        {message}
+      </Alert.Description>
       {retry && (
-        <Button ms="3" onClick={retry}>
+        <Button type="button" size="sm" onClick={retry}>
           Retry
         </Button>
       )}
-    </Text>
+      {onDismiss && (
+        <IconButton
+          type="button"
+          variant="plain"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          boxSize="7"
+          fontSize="heading.3"
+        >
+          ×
+        </IconButton>
+      )}
+    </Alert.Root>
   );
 }
 
@@ -95,6 +146,35 @@ export function Field({name, label, error, type, ...props}: FieldProps) {
           {error}
         </ChakraField.ErrorText>
       )}
+    </ChakraField.Root>
+  );
+}
+
+type TextareaFieldProps = TextareaProps & {name: string; label: string; error?: string};
+
+export function TextareaField({name, label, error, ...props}: TextareaFieldProps) {
+  return (
+    <ChakraField.Root mb="4" gap="1" invalid={!!error}>
+      <ChakraField.Label fontSize="12px" fontWeight="text.base">
+        {label}
+      </ChakraField.Label>
+      <Textarea
+        name={name}
+        minH="96px"
+        resize="vertical"
+        fontSize="text.small"
+        lineHeight="1.5"
+        px="3"
+        py="2.5"
+        bg="fill.white"
+        borderColor="border.gray"
+        borderRadius="4px"
+        focusRingColor="border.brand"
+        {...props}
+      />
+      <ChakraField.ErrorText role="alert" color="text.danger">
+        {error}
+      </ChakraField.ErrorText>
     </ChakraField.Root>
   );
 }

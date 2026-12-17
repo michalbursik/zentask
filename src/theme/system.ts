@@ -31,6 +31,7 @@ const button = defineRecipe({
         color: 'text.white',
         _hover: {bg: 'fill.brandHover'},
       },
+      subtle: {bg: 'fill.gray', color: 'text.primary', _hover: {bg: 'fill.grayHover'}},
       plain: {p: '0', color: 'inherit', fontSize: 'inherit'},
     },
   },

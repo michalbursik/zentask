@@ -82,31 +82,28 @@ Feel free to update the README with any notes, feedback or comments.
 
 **That's it! Good luck!**
 
-## Try the demo
+## Run Zentask locally
 
-After [starting the app](#local-development), enter `martin@srpon.test` on the login page.
-Solve the riddle or select **Reveal answer**, then type the answer as the password.
-The demo account has four sample tasks and the same permissions as any other account.
-Docker creates it once. Restarting preserves the account and its tasks.
+You need repository access, Git, Docker with Compose, and Node.js 24. Start Docker and make sure ports 8001 and 5173 are free. The local setup was tested on macOS with Docker Desktop. On Windows, use Linux containers. Native PHP and MySQL are unnecessary.
 
-Register with a different email to see an empty list. Select your name in the header to log out.
-For this local exercise, registration accepts passwords from four characters up to 72 UTF-8 bytes,
-skips email verification and signs you in immediately. Use only synthetic data and throwaway passwords.
-The public demo credentials and relaxed password policy are for local review only.
+1. Clone the repository, start Laravel and MySQL in the background, then install the frontend dependencies in the same terminal.
 
-## Authentication API
+   ```sh
+   git clone https://github.com/michalbursik/zentask.git
+   cd zentask
+   docker compose up -d
+   npm install
+   ```
 
-The [OpenAPI schema](./openapi.yaml) covers session lookup, registration, login, logout
-and the read-only task list. Requests go through the Vite `/api` proxy.
-Laravel stores sessions in MySQL with a 120-minute idle timeout. Start with `GET /api/session`
-to obtain the session and CSRF cookies. Send the URL-decoded `XSRF-TOKEN` cookie in the
-`X-XSRF-TOKEN` header on POST requests.
+2. Docker installs PHP dependencies, runs migrations and seeds the demo account. Once the [backend health check](http://localhost:8001/up) responds, start Vite in the same terminal.
 
-## Local development
+   ```sh
+   npm start
+   ```
 
-Requirements: Docker with Compose and Node.js 24.
+3. Open [Zentask](http://localhost:5173). Register a test account or enter `martin@srpon.test`, select **Reveal answer** and type the answer as the password. Use only throwaway credentials.
 
-1. From the repository root, run `docker compose up`. It starts the Laravel backend and MySQL, installs PHP dependencies and runs migrations. Once ready, [the backend health endpoint](http://localhost:8001/up) returns HTTP 200.
-2. In another terminal, run `npm install` and `npm start`. Open <http://localhost:5173>. If another project uses that port, run `npm start -- --port 5174 --strictPort`. Vite proxies local `/api` requests to Laravel.
+To stop Zentask, press Ctrl+C to stop Vite, then run `docker compose down`. Your database is preserved.
 
-With Docker Compose running and npm dependencies installed, run `make local-check` from the repository root for ESLint, Prettier, TypeScript, Jest, Pint and Pest. It does not apply formatting fixes. To check only one side, use `make check-frontend` or `make check-backend`. Stop the containers with `docker compose down`; the database volume is retained.
+See the [OpenAPI schema](./openapi.yaml) for authentication and task endpoints.
+With Docker running and Make installed, run `make local-check` to verify both parts of the app.

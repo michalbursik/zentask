@@ -1,6 +1,9 @@
 import {Box, Button, Link, Text} from '@chakra-ui/react';
-import {FormEvent, useState} from 'react';
-import {ApiError, errorMessage, FieldErrors} from '../auth/api';
+import {Link as RouterLink} from 'react-router-dom';
+import {routes} from '../routes';
+import {useState} from 'react';
+import {textField} from '../components/forms/Form';
+import {useForm} from '../hooks/useForm';
 import {useAuth} from '../auth/AuthProvider';
 import {Card, Feedback, Field, Icon, Logo} from '../components/Controls';
 
@@ -38,41 +41,17 @@ function Riddle() {
 }
 
 export function AuthPage({register}: {register: boolean}) {
-  const {signIn, register: createAccount, pending} = useAuth();
-  const [demo, setDemo] = useState(false);
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [failure, setFailure] = useState('');
-  const busy = pending !== null;
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = new FormData(event.currentTarget);
-    const value = (name: string) => String(form.get(name) ?? '');
-    const missing: FieldErrors = {};
-    for (const name of form.keys()) {
-      if (!value(name).trim()) missing[name] = ['The field is mandatory'];
+  const {signIn, register: createAccount} = useAuth();
+  const form = useForm(
+    {first_name: '', last_name: '', email: '', password: ''},
+    {
+      mode: 'onSubmit',
+      required: register ? ['first_name', 'last_name', 'email', 'password'] : ['email', 'password'],
     }
-    setFailure('');
-    setErrors(missing);
-    if (Object.keys(missing).length) return;
-
-    const credentials = {email: value('email'), password: value('password')};
-    try {
-      if (register) {
-        await createAccount({
-          ...credentials,
-          first_name: value('first_name'),
-          last_name: value('last_name'),
-        });
-      } else {
-        await signIn(credentials);
-      }
-    } catch (error) {
-      if (error instanceof ApiError && Object.keys(error.errors).length) setErrors(error.errors);
-      else setFailure(errorMessage(error));
-    }
-  }
+  );
+  const busy = form.pending;
+  const demo = !register && form.values.email.trim().toLowerCase() === demoEmail;
+  const switchLabel = register ? 'Log in' : 'Register';
 
   return (
     <Box className="auth" maxW="440px" mx="auto" mt="6">
@@ -86,51 +65,39 @@ export function AuthPage({register}: {register: boolean}) {
         </Text>
         <form
           noValidate
-          onSubmit={submit}
           aria-busy={busy}
-          onChange={(event) => {
-            const field = (event.target as HTMLInputElement).name;
-            setErrors((previous) => ({...previous, [field]: []}));
-            setFailure('');
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.submit((values) =>
+              register
+                ? createAccount(values)
+                : signIn({email: values.email, password: values.password})
+            );
           }}
         >
           {register && (
             <>
               <Field
+                {...textField(form, 'first_name')}
                 label="First name"
-                name="first_name"
-                readOnly={busy}
                 autoComplete="given-name"
-                error={errors.first_name?.[0]}
               />
               <Field
+                {...textField(form, 'last_name')}
                 label="Last name"
-                name="last_name"
-                readOnly={busy}
                 autoComplete="family-name"
-                error={errors.last_name?.[0]}
               />
             </>
           )}
+          <Field {...textField(form, 'email')} label="Email" type="email" autoComplete="username" />
           <Field
-            label="Email"
-            name="email"
-            readOnly={busy}
-            type="email"
-            autoComplete="username"
-            error={errors.email?.[0]}
-            onChange={(event) => setDemo(event.target.value.trim().toLowerCase() === demoEmail)}
-          />
-          <Field
+            {...textField(form, 'password')}
             label="Password"
-            name="password"
-            readOnly={busy}
             type="password"
             autoComplete={register ? 'new-password' : 'current-password'}
-            error={errors.password?.[0]}
           />
-          {!register && demo && <Riddle />}
-          {failure && <Feedback message={failure} />}
+          {demo && <Riddle />}
+          {form.failure && <Feedback message={form.failure} />}
           <Button type="submit" w="full" disabled={busy}>
             {busy ? 'Please wait…' : register ? 'Register' : 'Log in'}
             {!busy && <Icon name="forward" />}
@@ -140,14 +107,18 @@ export function AuthPage({register}: {register: boolean}) {
           {register ? 'Already have an account?' : 'Don’t have an account?'}{' '}
           <Link
             display="inline"
-            href={busy ? undefined : register ? '#/login' : '#/register'}
+            asChild
             aria-disabled={busy || undefined}
             cursor={busy ? 'not-allowed' : 'pointer'}
             color="fill.brand"
             focusRingColor="border.brand"
             fontWeight="text.alternative"
           >
-            {register ? 'Log in' : 'Register'}
+            {busy ? (
+              <span>{switchLabel}</span>
+            ) : (
+              <RouterLink to={register ? routes.login : routes.register}>{switchLabel}</RouterLink>
+            )}
           </Link>
         </Text>
       </Card>

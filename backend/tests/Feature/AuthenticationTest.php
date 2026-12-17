@@ -2,9 +2,6 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
-use Tests\RefreshInMemoryDatabase;
-
-uses(RefreshInMemoryDatabase::class);
 
 beforeEach(function () {
     $this->account = [
@@ -26,7 +23,7 @@ it('registers, normalizes and signs in without exposing secrets', function () {
     $payload = ['user' => ['id' => $user->id, 'email' => 'eva@example.test', 'first_name' => 'Eva', 'last_name' => 'Nová']];
     $response->assertExactJson($payload);
     $this->getJson('/api/session')->assertExactJson($payload);
-    $this->getJson('/api/todos')->assertExactJson(['todos' => []]);
+    $this->getJson('/api/tasks')->assertExactJson(['data' => []]);
     $this->postJson('/api/register', $this->account)->assertConflict();
     $this->postJson('/api/login', $this->account)->assertConflict();
 });
@@ -34,6 +31,13 @@ it('registers, normalizes and signs in without exposing secrets', function () {
 it('validates required fields on the server', function () {
     $this->postJson('/api/register')->assertJsonValidationErrors(array_keys($this->account));
     $this->postJson('/api/login')->assertJsonValidationErrors(['email', 'password']);
+});
+
+it('rejects new sign-in attempts before validating input when already authenticated', function () {
+    $this->postJson('/api/register', $this->account)->assertCreated();
+    $this->postJson('/api/register')->assertConflict();
+    $this->postJson('/api/login')->assertConflict();
+    $this->assertAuthenticatedAs(User::sole());
 });
 
 it('rejects invalid registration data', function ($field, $value) {
@@ -64,7 +68,7 @@ it('rotates the session on login and invalidates it on logout', function () {
     $this->postJson('/api/logout')->assertNoContent();
     expect(session()->getId())->not->toBe($sessionId);
     $this->getJson('/api/session')->assertExactJson(['user' => null]);
-    $this->get('/api/todos')->assertUnauthorized();
+    $this->get('/api/tasks')->assertUnauthorized();
     $this->postJson('/api/logout')->assertUnauthorized();
 });
 
@@ -102,19 +106,10 @@ it('limits registration attempts by IP', function () {
     $this->postJson('/api/register', $this->account)->assertTooManyRequests()->assertHeader('Retry-After');
 });
 
-it('seeds only once and scopes the list to its owner', function () {
-    config(['todos.prefix' => 'ABC', 'todos.digits' => 3]);
-    $this->seed();
-    $demo = User::sole();
-    $this->actingAs($demo)->getJson('/api/todos')->assertJsonCount(4, 'todos')
-        ->assertJsonPath('todos.0.key', 'ABC001')->assertJsonPath('todos.0.done', true)
-        ->assertJsonPath('todos.3.done', false);
-
-    $this->postJson('/api/logout');
-    $this->postJson('/api/register', $this->account)->assertCreated();
-    $this->getJson('/api/todos?user_id='.$demo->id)->assertExactJson(['todos' => []]);
-    $demo->todos()->delete();
-    $this->seed();
-    expect($demo->todos()->count())->toBe(0);
-    $this->assertDatabaseCount('users', 2);
+it('only validates credentials from the JSON body', function () {
+    $this->postJson('/api/login?email=eva@example.test', ['password' => 'example'])
+        ->assertUnprocessable()->assertJsonValidationErrors('email');
+    $this->post('/api/register', $this->account)
+        ->assertUnprocessable()->assertJsonValidationErrors(array_keys($this->account));
+    $this->assertGuest();
 });
